@@ -35,3 +35,12 @@ streamlit run app.py
 ```
 
 > `common/` 폴더의 파일이 바뀐 업데이트 뒤에 Streamlit Cloud에서 ImportError가 나면 **Manage app → ⋮ → Reboot app** 으로 재시작하세요.
+
+## 창원(lepopark) 국내 중계
+lepopark 는 해외 접속을 막아서 Streamlit Cloud(미국)에서 바로 받을 수 없습니다.
+`relay/relay.asp` 를 국내 웹호스팅(cafe24 등)에 올리고 Secrets 에 아래를 넣으면 창원 요청만 그 페이지를 거쳐 갑니다.
+```toml
+[relay]
+url = "https://내도메인/relay.asp"
+key = "relay.asp 의 RELAY_KEY 와 같은 값"
+```

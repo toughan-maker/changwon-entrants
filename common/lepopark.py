@@ -45,6 +45,9 @@ def _get(url: str, params: dict | None = None, data: dict | None = None) -> requ
     # Referer 는 요청하는 사이트 주소로 (창원·광명·부산 사이트 공용)
     origin = re.match(r"https?://[^/]+", url)
     headers = {**HEADERS, "Referer": (origin.group(0) if origin else BASE) + "/"}
+    relay = _relay_for(url)
+    if relay:                     # 해외 접속을 막는 사이트 → 국내 중계 페이지를 거쳐서
+        return _via_relay(relay, url, params, data)
     try:
         resp = requests.request("POST" if data is not None else "GET", url, params=params, data=data,
                                 headers=headers, timeout=30,
@@ -57,6 +60,42 @@ def _get(url: str, params: dict | None = None, data: dict | None = None) -> requ
         _BUNDLE_HOSTS.add(_host(url))
         resp = requests.request("POST" if data is not None else "GET", url, params=params, data=data,
                                 headers=headers, timeout=30, verify=bundle)
+    resp.raise_for_status()
+    return resp
+
+
+# ───────────────────────── 국내 중계 (relay) ─────────────────────────
+# lepopark 는 해외(Streamlit Cloud = 미국) 접속을 막아서, Secrets 에 [relay] 가 있으면
+# 국내 웹호스팅에 올린 relay/relay.asp 를 거쳐서 받습니다.
+#   [relay]
+#   url = "https://내도메인/relay.asp"
+#   key = "relay.asp 의 RELAY_KEY 와 같은 값"
+#   hosts = ["www.lepopark.or.kr"]      # 생략하면 lepopark 만
+RELAY_DEFAULT_HOSTS = ["www.lepopark.or.kr"]
+
+
+def _relay_for(url: str) -> dict | None:
+    try:
+        conf = st.secrets.get("relay")
+    except Exception:  # noqa: BLE001  (secrets 파일이 없을 때)
+        return None
+    if not conf or not conf.get("url") or not conf.get("key"):
+        return None
+    return dict(conf) if _host(url) in list(conf.get("hosts", RELAY_DEFAULT_HOSTS)) else None
+
+
+def _via_relay(conf: dict, url: str, params: dict | None, data: dict | None) -> requests.Response:
+    target = requests.Request("GET", url, params=params).prepare().url    # 쿼리스트링까지 붙인 주소
+    form = {"u": target, "m": "POST" if data is not None else "GET",
+            "b": requests.models.RequestEncodingMixin._encode_params(data) if data else ""}
+    try:
+        resp = requests.post(conf["url"], data=form, headers={"X-Relay-Key": conf["key"]}, timeout=60)
+    except requests.RequestException as e:
+        raise requests.ConnectionError(f"국내 중계 페이지({conf['url']})에 접속하지 못했습니다: {e}") from e
+    if resp.status_code == 403 and resp.text.strip() == "forbidden":
+        raise requests.HTTPError("중계 페이지가 거절했습니다: Secrets [relay] key 와 relay.asp 의 RELAY_KEY 가 같은지 확인하세요.")
+    if resp.status_code == 502 and resp.text.startswith("relay error"):
+        raise requests.ConnectionError(f"중계 서버에서 {url} 을 받지 못했습니다: {resp.text}")
     resp.raise_for_status()
     return resp
 
