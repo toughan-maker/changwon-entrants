@@ -7,7 +7,7 @@
 '    Streamlit Secrets 의 [relay] key 와 똑같아야 합니다.
 ' 2) 웹 루트(예: /www/relay.asp)에 올리세요.
 ' ─────────────────────────────────────────────────────────────
-Const RELAY_KEY = "여기에-긴-비밀값-입력"
+Const RELAY_KEY = "changwon-entrants-relay"
 Dim ALLOWED : ALLOWED = Array("https://www.lepopark.or.kr/")   ' 이 주소로 시작하는 요청만 중계
 
 Response.Buffer = True
