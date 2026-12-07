@@ -4,7 +4,8 @@
           200미터기록, 훈련지, 경기장점수, 종합점수, 경기장, 상금순위
 추가 파일: 경주번호(회차·일차까지), 이름, 기어배수, 0, 0, 0, 잔여점수
 """
-from datetime import date
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import requests
@@ -16,6 +17,11 @@ from common.formats import ENTRANT_COLUMNS as COLUMNS, EXTRA_COLUMNS
 from common.lepopark import to_txt_bytes
 from common.sites import SITES
 from common.tracks import TRACKS
+
+
+def _tomorrow() -> date:
+    """한국 시간 기준 내일 (Streamlit Cloud 서버는 미국 시간이라 date.today() 를 쓰면 하루 밀릴 수 있음)"""
+    return datetime.now(ZoneInfo("Asia/Seoul")).date() + timedelta(days=1)
 
 
 def render(track: str):
@@ -31,7 +37,7 @@ def render(track: str):
         with col1:
             kind = st.radio("출주표 구분", ["확정", "미확정"], index=1, horizontal=True)
         with col2:
-            race_day = st.date_input("경주일", value=date.today(), format="YYYY-MM-DD")
+            race_day = st.date_input("경주일", value=_tomorrow(), format="YYYY-MM-DD")
         submitted = st.form_submit_button("조회", type="primary", width="stretch")
 
     if submitted:
